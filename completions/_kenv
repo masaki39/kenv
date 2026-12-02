@@ -16,6 +16,7 @@ _kenv() {
 		'run:run a command with keys exported'
 		'lock:lock the keychain now'
 		'unlock:unlock it in the terminal'
+		'passwd:change the keychain password'
 		'status:show lock state'
 		'help:show help'
 		'version:show the version'

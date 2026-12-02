@@ -83,6 +83,7 @@ run_cmd() {
 		fi ;;
 	lock-keychain) touch $D/locked ;;
 	unlock-keychain) rm -f $D/locked ;;
+	set-keychain-password) [[ ${@[-1]} == /* ]] || return 2; touch $D/passwd-changed ;;
 	*) print -ru2 -- "fake-security: unsupported: $cmd"; return 2 ;;
 	esac
 }

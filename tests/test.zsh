@@ -69,7 +69,7 @@ k bogus;     is 'unknown command' 2; err_has 'unknown command' 'kenv: unknown co
 ok 'unknown command also shows help' '[[ $ERR == *"usage: kenv <command>"* ]]'
 k; ok 'no args: no unknown-command line' '[[ $ERR != *"unknown command"* ]]' 
 
-for c in init set get rm ls run lock unlock status; do
+for c in init set get rm ls run lock unlock passwd status; do
 	for f in -h --help; do
 		k $c $f; is "$c $f" 0
 		ok "$c $f shows its usage" '[[ $OUT == "usage: kenv $c"* ]]'
@@ -247,6 +247,20 @@ k ls;          is 'ls works while locked' 0
 k lock extra;  is 'lock with argument' 2
 k unlock;      is unlock 0
 k get FOOBAR;  out 'get after unlock' one
+
+# --- passwd ------------------------------------------------------------------------
+k passwd extra; is 'passwd with argument' 2
+k passwd;       is 'passwd without a TTY' 1; err_has 'passwd without a TTY' 'run it in a terminal'
+ok 'passwd without a TTY does not call security' '[[ ! -e $T/sec/passwd-changed ]]'
+if [[ -x /usr/bin/script ]]; then
+	# script(1) gives kenv a pseudo-terminal on stdin
+	/usr/bin/script -q /dev/null "$KENV" passwd </dev/null >/dev/null 2>&1; ST=$?
+	is 'passwd on a TTY' 0
+	ok 'passwd calls set-keychain-password on the kenv keychain' \
+		'[[ -e $T/sec/passwd-changed && $(<$T/sec/log) == *"set-keychain-password $KC"* ]]'
+fi
+KENV_KEYCHAIN=$T/none.keychain-db k passwd; is 'passwd before init' 1
+err_has 'passwd before init' 'keychain not found'
 
 # --- listing failure (N6) ----------------------------------------------------------
 touch $T/sec/dump-fails

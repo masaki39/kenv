@@ -108,10 +108,11 @@ kenv get OPENAI_API_KEY
 kenv rm OPENAI_API_KEY
 kenv rm projA/       # every key of projA
 
-# lock state
+# lock state / password
 kenv status
 kenv lock
 kenv unlock          # password in the terminal (use over ssh, where no dialog appears)
+kenv passwd          # change the keychain password (asks in the terminal)
 ```
 
 - When the keychain is locked, reading a key shows the macOS password dialog for the kenv keychain.

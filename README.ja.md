@@ -108,10 +108,11 @@ kenv get OPENAI_API_KEY
 kenv rm OPENAI_API_KEY
 kenv rm projA/       # projA のキーをすべて削除
 
-# ロック状態
+# ロック状態・パスワード
 kenv status
 kenv lock
 kenv unlock          # ターミナルでパスワード入力（ダイアログが出ない ssh 越しで使う）
+kenv passwd          # キーチェーンのパスワードを変更（ターミナルで入力）
 ```
 
 - ロック中にキーを読むと、kenv キーチェーンのパスワードを求める macOS のダイアログが出ます。

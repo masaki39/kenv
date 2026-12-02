@@ -42,6 +42,7 @@ typeset -gA _kenv_syn=(
 	run    'run [-p PROJ]... [KEY]... -- <cmd...>'
 	lock   'lock'
 	unlock 'unlock'
+	passwd 'passwd'
 	status 'status'
 )
 typeset -gA _kenv_desc=(
@@ -53,6 +54,7 @@ typeset -gA _kenv_desc=(
 	run    'run cmd with only those keys exported; -p PROJ passes every PROJ/NAME as NAME'
 	lock   'lock the keychain now'
 	unlock 'unlock it in the terminal (useful over ssh, where no dialog appears)'
+	passwd 'change the keychain password (asks in the terminal)'
 	status 'show the keychain path, lock state and idle timeout'
 )
 
@@ -68,6 +70,7 @@ _kenv_help() {
   ls [-a | PROJ]           list key names (never values)
   run [-p PROJ]... [KEY]... -- <cmd...>   run cmd with only those keys exported
   lock | unlock | status   lock now / unlock in the terminal / show state
+  passwd                   change the keychain password
   help | version
 KEY is an env var name or PROJ/NAME; -p PROJ passes every PROJ/NAME as NAME.
 env: KENV_KEYCHAIN    keychain file (now: $_kenv_kc)
@@ -404,6 +407,15 @@ _kenv_cmd_status() {
 	return 0
 }
 
+# The password is typed into `security` itself: kenv never sees it, and never takes it as
+# an argument or from stdin, so it cannot be scripted (e.g. by an agent).
+_kenv_cmd_passwd() {
+	(( $# == 0 )) || _kenv_usage_err passwd
+	_kenv_ready
+	[[ -t 0 ]] || { _kenv_err 'passwd: run it in a terminal (it asks for the passwords)'; exit 1 }
+	$_kenv_sec set-keychain-password "$_kenv_kc"
+}
+
 _kenv_main() {
 	local _kenv_cmd=${1:-}
 	(( $# )) && shift
@@ -420,6 +432,7 @@ _kenv_main() {
 	run)     _kenv_cmd_run "$@" ;;
 	lock)    (( $# == 0 )) || _kenv_usage_err lock; _kenv_ready; $_kenv_sec lock-keychain "$_kenv_kc" ;;
 	unlock)  (( $# == 0 )) || _kenv_usage_err unlock; _kenv_ready; $_kenv_sec unlock-keychain "$_kenv_kc" ;;
+	passwd)  _kenv_cmd_passwd "$@" ;;
 	status)  _kenv_cmd_status "$@" ;;
 	help|-h|--help) _kenv_help ;;
 	version|-v|--version) print -r -- "kenv $_kenv_version" ;;
