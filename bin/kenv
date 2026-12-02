@@ -37,8 +37,8 @@ typeset -gA _kenv_syn=(
 	init   'init'
 	set    'set <KEY>'
 	get    'get <KEY>'
-	rm     'rm <KEY> | <PROJ>/'
-	ls     'ls [-a | PROJ]'
+	rm     'rm <KEY>|<PROJ>/'
+	ls     'ls [-a|PROJ]'
 	run    'run [-p PROJ]... [KEY]... -- <cmd...>'
 	lock   'lock'
 	unlock 'unlock'
@@ -61,20 +61,59 @@ typeset -gA _kenv_desc=(
 _kenv_err() { print -ru2 -- "kenv: $*" }
 _kenv_usage_err() { print -ru2 -- "usage: kenv $_kenv_syn[$1]"; exit 2 }
 
+# Print the full help to fd $1 (default 1). Colors only when that fd is a terminal,
+# NO_COLOR is unset and TERM is not dumb (https://no-color.org).
 _kenv_help() {
-	print -r -- "usage: kenv <command> [args]
-  init                     create the keychain, or re-apply its lock settings
-  set <KEY>                store a value (hidden prompt, or stdin)
-  get <KEY>                print a value (with a trailing newline)
-  rm <KEY> | <PROJ>/       delete a key, or every key of a project
-  ls [-a | PROJ]           list key names (never values)
-  run [-p PROJ]... [KEY]... -- <cmd...>   run cmd with only those keys exported
-  lock | unlock | status   lock now / unlock in the terminal / show state
-  passwd                   change the keychain password
-  help | version
-KEY is an env var name or PROJ/NAME; -p PROJ passes every PROJ/NAME as NAME.
-env: KENV_KEYCHAIN    keychain file (now: $_kenv_kc)
-     KENV_LOCK_AFTER  idle seconds before it locks (now: $_kenv_lock_after; change: KENV_LOCK_AFTER=600 kenv init)"
+	local _kenv_fd=${1:-1} _kenv_b= _kenv_c= _kenv_d= _kenv_r=
+	if [[ -t $_kenv_fd && -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]]; then
+		_kenv_b=$'\e[1m' _kenv_c=$'\e[36m' _kenv_d=$'\e[2m' _kenv_r=$'\e[0m'
+	fi
+	local _kenv_kcd=$_kenv_kc
+	[[ -n $HOME && $_kenv_kc == $HOME/* ]] && _kenv_kcd="~/${_kenv_kc#$HOME/}"
+	# section heading / command line: syntax (padded to 16 columns, or on its own line
+	# when longer) and description
+	_kenv_h() { print -r -- "$_kenv_b$1$_kenv_r" }
+	_kenv_l() {
+		if (( $#1 > 16 )); then
+			print -r -- "  $_kenv_c$1$_kenv_r"
+			print -r -- "  ${(l:16:: :):-}  $2"
+		else
+			print -r -- "  $_kenv_c${(r:16:: :)1}$_kenv_r  $2"
+		fi
+	}
+	{
+		print -r -- "${_kenv_b}usage:${_kenv_r} kenv <command> [args]   ${_kenv_d}(kenv <command> -h for details)$_kenv_r"
+		print
+		_kenv_h 'Secrets:'
+		_kenv_l 'set <KEY>'        'store a value (hidden prompt, or stdin)'
+		_kenv_l 'get <KEY>'        'print a value'
+		_kenv_l 'rm <KEY>|<PROJ>/' 'delete a key, or every key of a project'
+		_kenv_l 'ls [-a|PROJ]'     'list key names (never values)'
+		_kenv_l 'run [-p PROJ]... [KEY]... -- <cmd...>' 'run cmd with only those keys exported'
+		print
+		_kenv_h 'Keychain:'
+		_kenv_l 'init'    'create the keychain, or re-apply its lock settings'
+		_kenv_l 'lock'    'lock now'
+		_kenv_l 'unlock'  'unlock in the terminal'
+		_kenv_l 'status'  'show path, lock state and idle timeout'
+		_kenv_l 'passwd'  'change the keychain password'
+		print
+		_kenv_h 'Other:'
+		_kenv_l 'help'    'show this help'
+		_kenv_l 'version' 'show the version'
+		print
+		print -r -- 'KEY is an env var name or PROJ/NAME; -p PROJ exports every PROJ/NAME as NAME.'
+		print
+		_kenv_h 'Example:'
+		print -r -- "  ${_kenv_d}\$${_kenv_r} kenv set myapp/API_TOKEN"
+		print -r -- "  ${_kenv_d}\$${_kenv_r} kenv run -p myapp -- ./deploy.sh"
+		print
+		_kenv_h 'Environment:'
+		print -r -- "  ${_kenv_c}KENV_KEYCHAIN${_kenv_r}     keychain file (now: $_kenv_kcd)"
+		print -r -- "  ${_kenv_c}KENV_LOCK_AFTER${_kenv_r}   idle seconds before it locks (default 300), applied by init"
+		print -r -- "                    to change: ${_kenv_c}KENV_LOCK_AFTER=600 kenv init${_kenv_r}"
+	} >&$_kenv_fd
+	unfunction _kenv_h _kenv_l
 }
 
 _kenv_check_kc() {
@@ -374,7 +413,7 @@ _kenv_cmd_status() {
 	(( $# == 0 )) || _kenv_usage_err status
 	_kenv_check_kc
 	local _kenv_disp=$_kenv_kc
-	[[ $_kenv_kc == $HOME/* ]] && _kenv_disp="~/${_kenv_kc#$HOME/}"
+	[[ -n $HOME && $_kenv_kc == $HOME/* ]] && _kenv_disp="~/${_kenv_kc#$HOME/}"
 	print -r -- "keychain: $_kenv_disp"
 	if [[ ! -f $_kenv_kc ]]; then
 		print -r -- 'state:    not created (kenv init)'
@@ -436,7 +475,7 @@ _kenv_main() {
 	status)  _kenv_cmd_status "$@" ;;
 	help|-h|--help) _kenv_help ;;
 	version|-v|--version) print -r -- "kenv $_kenv_version" ;;
-	*)       [[ -n $_kenv_cmd ]] && _kenv_err "unknown command: $_kenv_cmd"; _kenv_help >&2; exit 2 ;;
+	*)       [[ -n $_kenv_cmd ]] && _kenv_err "unknown command: $_kenv_cmd"; _kenv_help 2; exit 2 ;;
 	esac
 }
 

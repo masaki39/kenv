@@ -56,7 +56,7 @@ inject() { print -r -- "add-generic-password -s \"kenv:$1\" -w \"$2\"" | $KENV_S
 # --- help / version ----------------------------------------------------------------
 k help;      is help 0; H=$OUT
 ok 'help starts with usage' '[[ $H == "usage: kenv <command>"* ]]'
-ok 'help is 15 lines or fewer' '(( ${#${(f)H}} <= 15 ))'
+ok 'help is 30 lines or fewer' '(( ${#${(f)H}} <= 30 ))'
 ok 'help mentions KENV_KEYCHAIN' '[[ $H == *KENV_KEYCHAIN* ]]'
 ok 'help mentions how to change the timeout' '[[ $H == *"KENV_LOCK_AFTER=600 kenv init"* ]]'
 k -h;        is -h 0;     out -h "$H"
